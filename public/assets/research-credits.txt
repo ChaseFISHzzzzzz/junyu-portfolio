@@ -1,0 +1,17 @@
+Research images / 论文图像来源
+
+1. Virtual, Augmented and Mixed Reality, VAMR / HCII 2024, LNCS 14706.
+Book cover used to identify the publication containing:
+Junyu Zhou, Ruiyang Chen. Exploration of Cultural IP Image and Common Pattern Gene Extraction in Virtual Reality Design Interaction. pp.301–311.
+https://doi.org/10.1007/978-3-031-61041-7_20
+© 2024 The Author(s), under exclusive license to Springer Nature Switzerland AG.
+Image: official publisher cover thumbnail. This is the book cover, not an interior paper screenshot.
+
+2. © Yibo Wu, Jinzi Zhang, Pu Ge, Tingyu Duan, Junyu Zhou, Yiwei Wu, Yuening Zhang, Siyu Liu, Xinyi Liu, Erya Wan, Xinying Sun.
+Application of Chatbots to Help Patients Self-Manage Diabetes: Systematic Review and Meta-Analysis.
+Journal of Medical Internet Research. 2024;26:e60380. Originally published December 3, 2024.
+https://www.jmir.org/2024/1/e60380/
+https://doi.org/10.2196/60380
+Creative Commons Attribution 4.0 International (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Images: first page of the published PDF; Figure 1, PRISMA study-selection flowchart.
+Images resized/compressed for website display.

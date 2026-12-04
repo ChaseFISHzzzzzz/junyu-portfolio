@@ -1,0 +1,215 @@
+周珺瑜作品集与访客 AI 助手：从 GitHub 源码部署
+
+适用范围
+适用于阿里云 Ubuntu 24.04 服务器，以下以 2 核 2 GB 和有 sudo 权限的 admin 用户为例。
+先确认目标实例及公网 IP，再操作；本仓库不会自动创建服务器或产生购买订单。
+不要在旧 ContextID 生产服务器上执行本说明。旧服务器的 80、443 端口已有业务占用。
+首次部署按各步骤执行。已有网站更新时，先备份网站文件，再更新网页和助手程序；保留服务器上的 HTTPS 配置、密钥文件及助手状态目录。
+
+部署结构
+网站文件：/opt/junyu-portfolio/website
+助手程序：/opt/junyu-portfolio/assistant/server.py
+助手本机地址：127.0.0.1:8787
+助手状态目录：/var/lib/junyu-assistant（由 systemd 创建并赋予服务用户写权限）
+密钥配置：/etc/junyu-assistant.env（root 所有，权限 600）
+域名：junyuzhou.cn、www.junyuzhou.cn
+备案号：皖ICP备2026033968号-1
+
+下面每个步骤都可单独检查；出现错误时停在当前步骤，查看原因后再继续。
+
+0. 在本机从源码构建并打包
+
+下载或克隆 GitHub 仓库，在仓库根目录执行。需要 Node.js 22.13.0 或更高版本和 pnpm。
+
+受当前上传途径限制，公开仓库暂不包含以下五个文件；原始文件均保留在所有者本地。全新克隆后须由所有者另行补齐，再构建：
+public/documents/resume.pdf
+public/documents/academic-resume.pdf
+public/games/cf.html
+public/videos/tencent-combat.mp4
+public/videos/tencent-forest.mp4
+
+页面中的入口已保留；缺少这些文件时，简历下载、猜图游戏内嵌试玩及大屏链接会返回 404，两段演示录屏也无法播放或打开。构建成功不会自动检查资源是否齐全。
+先确认五个资源都已补齐：
+ls public/documents/resume.pdf public/documents/academic-resume.pdf public/games/cf.html public/videos/tencent-combat.mp4 public/videos/tencent-forest.mp4
+
+资源齐全后安装依赖并构建：
+pnpm install --frozen-lockfile
+pnpm build
+
+构建结果位于 dist/client。确认入口页面存在：
+ls dist/client/index.html dist/client/experience/tencent.html
+
+将静态网页、助手程序和部署模板打包。以下命令适用于 macOS/Linux；只复制列出的助手文件，不包含本机密钥、运行状态或依赖目录：
+junyu_release_dir="$(mktemp -d)"
+mkdir -p "$junyu_release_dir/website" "$junyu_release_dir/assistant" "$junyu_release_dir/deploy"
+cp -R dist/client/. "$junyu_release_dir/website/"
+cp assistant/server.py assistant/knowledge.json "$junyu_release_dir/assistant/"
+cp deploy/assistant.env.example deploy/junyu-assistant.service deploy/nginx.conf "$junyu_release_dir/deploy/"
+COPYFILE_DISABLE=1 tar -czf junyu-portfolio-release.tar.gz -C "$junyu_release_dir" website assistant deploy
+
+生成的 junyu-portfolio-release.tar.gz 位于仓库根目录。后续将这个包上传到服务器；服务器不需要安装前端构建依赖。
+
+1. 确认新服务器并安装运行环境
+
+在新服务器的远程终端查看系统版本：
+cat /etc/os-release
+
+应为 Ubuntu 24.04。安装 Nginx、Python 和证书工具：
+sudo apt update
+sudo apt install nginx python3 ca-certificates curl certbot python3-certbot-nginx
+
+在阿里云安全组放行 TCP 80 和 443；SSH 22 按你的管理方式限制访问来源。
+8787 只供本机 Nginx 访问，不添加公网放行规则。
+若自行启用了 UFW，还需在 UFW 中允许 HTTP、HTTPS，并保留当前 SSH 访问。
+
+2. 上传已准备好的部署包
+
+使用文件上传功能，将 junyu-portfolio-release.tar.gz 上传到服务器的 /home/admin。
+在服务器终端解压：
+mkdir -p /home/admin/junyu-release
+tar -xzf /home/admin/junyu-portfolio-release.tar.gz -C /home/admin/junyu-release
+
+解压后的目录应直接包含 website、assistant、deploy 三个子目录。
+不要把整个目录压成一层额外的同名目录后再照抄路径。
+
+检查文件是否齐全：
+cd /home/admin/junyu-release
+ls website/index.html website/experience/tencent.html assistant/server.py assistant/knowledge.json deploy/nginx.conf
+
+创建部署目录并复制文件：
+sudo install -d -o root -g root -m 0755 /opt/junyu-portfolio/website /opt/junyu-portfolio/assistant
+sudo cp -a website/. /opt/junyu-portfolio/website/
+sudo cp -a assistant/. /opt/junyu-portfolio/assistant/
+sudo chown -R root:root /opt/junyu-portfolio/website /opt/junyu-portfolio/assistant
+sudo chmod -R u=rwX,go=rX /opt/junyu-portfolio/website /opt/junyu-portfolio/assistant
+
+website 里只放公开网页及资源；assistant 目录不属于 Nginx 的网站根目录。
+本助手仅使用 Python 标准库，无需 pip 安装，也不需要购买额外插件。
+
+3. 创建助手用户并填写百炼配置
+
+创建仅供服务运行、不能登录的系统用户：
+sudo useradd --system --user-group --home-dir /var/lib/junyu-assistant --no-create-home --shell /usr/sbin/nologin junyu-assistant
+
+如果提示该用户已存在，用 id junyu-assistant 核对后继续，不重复创建。
+
+首次安装环境文件：
+sudo install -o root -g root -m 0600 deploy/assistant.env.example /etc/junyu-assistant.env
+sudoedit /etc/junyu-assistant.env
+
+在编辑器中把 DASHSCOPE_API_KEY= 后面补上你在百炼创建的标准按量 API Key。
+密钥只在该服务器配置文件中填写，不放到聊天记录、截图、网页源码或前端环境变量中。
+这里使用百炼标准按量 API，不是 Coding Plan。调用费用按你的百炼模型计费规则结算。
+
+DASHSCOPE_BASE_URL 默认值：
+https://dashscope.aliyuncs.com/compatible-mode/v1
+如百炼工作空间提供其他北京地域的兼容接口地址，可按该工作空间文档替换。
+接口地址、API Key 和模型必须属于可相互匹配的工作空间/地域；地址填写到 /v1，后面不追加 /chat/completions。
+
+默认模型 qwen-plus；每日请求上限 100、每分钟限制 6。
+限额是请求数量保护，不代表费用上限。需要调整时在此文件中修改。
+CHAT_TRUST_PROXY=1 配合本机 Nginx 使用；助手必须保持仅监听 127.0.0.1。
+允许来源仅为两个 HTTPS 域名；不要为了临时测试改成通配符。
+CHAT_STATE_DIR 保持 /var/lib/junyu-assistant。
+
+检查文件权限，不显示密钥内容：
+sudo stat -c '%U:%G %a %n' /etc/junyu-assistant.env
+
+预期显示 root:root 600。
+以后更新程序时保留此环境文件，不要再次用空白模板覆盖。
+
+4. 启动助手并检查健康状态
+
+sudo install -o root -g root -m 0644 deploy/junyu-assistant.service /etc/systemd/system/junyu-assistant.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now junyu-assistant
+sudo systemctl status junyu-assistant --no-pager
+curl -fsS http://127.0.0.1:8787/health
+
+健康检查只证明服务启动，模型是否可调用需在 HTTPS 完成后实际发送一次问题验证。
+如果启动失败，查看最近日志：
+sudo journalctl -u junyu-assistant -n 60 --no-pager
+
+环境配置修改后，重启助手使其生效：
+sudo systemctl restart junyu-assistant
+
+5. 配置网站 Nginx
+
+sudo install -o root -g root -m 0644 deploy/nginx.conf /etc/nginx/sites-available/junyuzhou.cn
+sudo ln -s /etc/nginx/sites-available/junyuzhou.cn /etc/nginx/sites-enabled/junyuzhou.cn
+
+如链接已存在，先用 ls -l 核对其指向相同文件即可。
+仅在这台新服务器上，关闭 Ubuntu 的默认欢迎页配置：
+sudo rm -f /etc/nginx/sites-enabled/default
+
+验证配置，通过后再加载：
+sudo nginx -t
+sudo systemctl enable --now nginx
+sudo systemctl reload nginx
+
+检查本机网页：
+curl -I -H 'Host: junyuzhou.cn' http://127.0.0.1/
+curl -I -H 'Host: junyuzhou.cn' http://127.0.0.1/experience/tencent
+
+两项都应返回 200。Nginx 仅将精确路径 /api/chat 转给助手；/health 不对外代理。
+Nginx 会覆盖客户端提交的 X-Real-IP 与 X-Forwarded-For，助手按可信代理提供的真实连接 IP 计数。
+
+6. 将域名解析到新服务器
+
+在阿里云域名解析中，新增或修改以下 A 记录：
+主机记录 @    记录值：新服务器公网 IPv4
+主机记录 www  记录值：同一个新服务器公网 IPv4
+
+若已有相同主机记录的 CNAME 或旧 A 记录，核对后修改，避免冲突。
+如有旧 AAAA 记录且新服务器未配置 IPv6 网站访问，移除该旧记录，避免部分设备走到错误地址。
+这里必须用新服务器 IP，不能照搬之前 ContextID 的旧 IP。
+在备案控制台核对接入信息是否需要随新服务器更新，按控制台提示处理。
+
+检查两个域名的 IPv4 解析：
+getent ahostsv4 junyuzhou.cn
+getent ahostsv4 www.junyuzhou.cn
+
+确认两个结果均为新服务器 IP，再办理下一步 HTTPS。
+
+7. 开启 HTTPS
+
+确保公网 80、443 已放行，且两个域名都指向新服务器后执行：
+sudo certbot --nginx -d junyuzhou.cn -d www.junyuzhou.cn --redirect
+
+按交互提示填写你的邮箱并确认条款。此命令会为两个域名配置证书及 HTTP 跳转 HTTPS。
+配置成功后检查：
+sudo nginx -t
+sudo certbot renew --dry-run
+systemctl list-timers --all certbot.timer
+
+检查浏览器访问：
+https://junyuzhou.cn/
+https://www.junyuzhou.cn/
+https://junyuzhou.cn/experience/tencent
+
+确认首页、实习详情、简历下载、图片/视频及移动端均正常；访客助手发送一个问题并收到回答。
+确认页面底部显示“皖ICP备2026033968号-1”，点击后进入工信部备案查询页。
+若健康检查成功但聊天失败，优先检查百炼密钥、接口地域、模型权限及助手日志。
+
+Certbot 会修改 /etc/nginx/sites-available/junyuzhou.cn；启用 HTTPS 后，不要再用初始 nginx.conf 覆盖该文件，否则会丢掉证书配置。
+后续只更新网站文件及助手程序；保留服务器上的证书配置、环境文件和状态目录。
+
+8. 常用维护命令
+
+查看服务：
+sudo systemctl status junyu-assistant nginx --no-pager
+
+查看助手日志：
+sudo journalctl -u junyu-assistant -n 60 --no-pager
+
+检查端口绑定：
+sudo ss -lntp
+
+助手应只出现在 127.0.0.1:8787；网站由 Nginx 监听 80 和 443。
+不要删除 /var/lib/junyu-assistant 来重置次数；该目录保存请求限额等运行状态。
+
+如果只想临时关闭访客 AI，保留静态网站并停止助手：
+sudo systemctl stop junyu-assistant
+
+恢复助手：
+sudo systemctl start junyu-assistant

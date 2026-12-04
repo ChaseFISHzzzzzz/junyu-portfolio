@@ -1,0 +1,32 @@
+[Unit]
+Description=Junyu portfolio visitor assistant
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=junyu-assistant
+Group=junyu-assistant
+WorkingDirectory=/opt/junyu-portfolio/assistant
+EnvironmentFile=/etc/junyu-assistant.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/junyu-portfolio/assistant/server.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+StateDirectory=junyu-assistant
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -11,12 +11,22 @@
 | 目录 | 内容 |
 | --- | --- |
 | `app/` | 页面、交互、样式与中英文文案 |
-| `public/` | 图片、视频、简历、游戏和项目预览 |
+| `public/` | 图片、视频、游戏和项目预览 |
 | `components/`、`hooks/`、`lib/` | 共用组件和工具 |
 | `assistant/` | Python 聊天服务、公开知识资料与测试 |
 | `deploy/` | Nginx、systemd、环境变量模板和部署说明 |
 
 前端使用 React、TypeScript、Vinext/Vite 与 Tailwind CSS，构建为静态网页。AI 助手使用 Python 标准库，通过服务端调用阿里云百炼的兼容接口。
+
+受当前上传途径限制，以下五个资源文件暂未纳入这个公开仓库，原始文件均保留在所有者本地：
+
+- `public/documents/resume.pdf`：产品简历。
+- `public/documents/academic-resume.pdf`：设计与学术简历。
+- `public/games/cf.html`：穿越火线看图猜词游戏。
+- `public/videos/tencent-combat.mp4`：血月幸存者演示录屏。
+- `public/videos/tencent-forest.mp4`：绘本节奏演示录屏。
+
+全新克隆后，须由所有者另行补齐这五个文件，再构建和部署。页面中的入口已保留；未补齐时，简历下载、猜图游戏内嵌试玩及大屏链接会返回 404，两段演示录屏也无法播放或打开。前端构建成功不会自动检查这些资源是否齐全。
 
 ## 本地开发
 
